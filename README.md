@@ -17,7 +17,7 @@ This CPU experiment compares a linear Ridge autoregression, a chronological mult
 NumPy generator version 1.0.0 in `src/data.py` regenerates data from `config.yaml` with dataset seed 104 and an independent random stream per session. It simulates 200 independent sessions of 200 ordered blocks. Each block contains 200 compared bits. The hidden state starts at the stationary high-state probability of 0.20. The per-block switch probability is 0.03 from low to high and 0.12 from high to low. The generator draws the current block's binomial error count using probabilities 0.02 and 0.07 in the two states, then draws the next state. These settings are simulation assumptions. The field trial motivates temporal variation. Gilbert's burst-noise model motivates the use of persistent states. [Gilbert (1960)](https://doi.org/10.1002/j.1538-7305.1960.tb03959.x)
 
 $$
-e_t\mid s_t\sim\operatorname{Binomial}(200,p_{s_t}),\qquad
+e_t\mid s_t\sim\mathrm{Binomial}(200,p_{s_t}),\qquad
 q_t=100\frac{e_t}{200}.
 $$
 
