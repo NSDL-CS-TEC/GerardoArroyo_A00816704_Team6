@@ -1,0 +1,81 @@
+{
+  "test_sessions": 30,
+  "test_targets": 5640,
+  "ridge_mae_pp": 1.2661886058789045,
+  "chronological": {
+    "seed_mae_pp": {
+      "13": 1.1140529966734825,
+      "29": 1.115308509629669,
+      "47": 1.1146576614244608
+    },
+    "mean_mae_pp": 1.114673055909204,
+    "sample_standard_deviation_pp": 0.0006278980318559027
+  },
+  "sorted": {
+    "seed_mae_pp": {
+      "13": 1.4689385904910714,
+      "29": 1.4663005330461136,
+      "47": 1.4612622140569893
+    },
+    "mean_mae_pp": 1.465500445864725,
+    "sample_standard_deviation_pp": 0.0039002299179407324
+  },
+  "primary_comparison": {
+    "ridge_minus_chronological_pp": 0.1515155499697001,
+    "confidence_level": 0.95,
+    "lower_pp": 0.13814274209982255,
+    "upper_pp": 0.16505088115205033,
+    "hypothesis_supported": true
+  },
+  "ablation_sorted_minus_chronological_pp": 0.3508273899555207,
+  "transition_diagnostic": {
+    "stable": {
+      "targets": 5371,
+      "ridge_mae_pp": 1.1165698199190033,
+      "chronological": {
+        "seed_mae_pp": {
+          "13": 0.9339532438458245,
+          "29": 0.9365837810381767,
+          "47": 0.9347702384194811
+        },
+        "mean_mae_pp": 0.9351024211011607
+      },
+      "sorted": {
+        "seed_mae_pp": {
+          "13": 1.3680634315487528,
+          "29": 1.3674596186302113,
+          "47": 1.3627386016788885
+        },
+        "mean_mae_pp": 1.3660872172859506
+      }
+    },
+    "transition": {
+      "targets": 269,
+      "ridge_mae_pp": 4.253558492089412,
+      "chronological": {
+        "seed_mae_pp": {
+          "13": 4.7100224109387305,
+          "29": 4.683823443699946,
+          "47": 4.706387583207907
+        },
+        "mean_mae_pp": 4.700077812615528
+      },
+      "sorted": {
+        "seed_mae_pp": {
+          "13": 3.483066764019679,
+          "29": 3.4398118762721803,
+          "47": 3.4284381325803284
+        },
+        "mean_mae_pp": 3.4504389242907294
+      }
+    }
+  },
+  "trace": {
+    "session_id": 8,
+    "chronological_seed": 13,
+    "transition_block": 17,
+    "first_target_block": 12,
+    "last_target_block": 41
+  },
+  "evaluation_seconds": 0.5764132000040263
+}

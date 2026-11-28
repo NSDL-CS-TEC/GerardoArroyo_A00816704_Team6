@@ -1,0 +1,37 @@
+simulation:
+  generator_version: "1.0.0"
+  sessions: 200
+  blocks_per_session: 200
+  compared_bits: 200
+  low_error_probability: 0.02
+  high_error_probability: 0.07
+  low_to_high_probability: 0.03
+  high_to_low_probability: 0.12
+  initial_high_probability: 0.20
+  history_length: 12
+  seed: 104
+partition:
+  train_sessions: 140
+  validation_sessions: 30
+  test_sessions: 30
+  seed: 217
+ridge:
+  alphas: [0.1, 1.0, 10.0]
+mlp:
+  hidden_widths: [16, 8]
+  seeds: [13, 29, 47]
+  search_seed: 13
+  learning_rates: [0.0003, 0.001, 0.003]
+  batch_size: 256
+  max_epochs: 60
+  patience: 10
+evaluation:
+  bootstrap_seed: 331
+  bootstrap_replicates: 10000
+  confidence_level: 0.95
+  trace_preceding_blocks: 12
+  trace_following_blocks: 24
+runtime:
+  cpu_threads: 1
+  results_dir: results
+  figures_dir: figures

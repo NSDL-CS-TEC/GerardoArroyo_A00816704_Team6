@@ -1,0 +1,337 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Next-Block QBER Forecasting in a Simulated Link},
+  pdfsubject={A session-level benchmark for quantum bit error rate forecasting},
+  pdfkeywords={quantum bit error rate, time-series forecasting, Ridge regression, multilayer perceptron},
+  pdfcreator={},
+  pdfproducer={}
+}
+
+\newcommand{\ridgeMAE}{1.2662}
+\newcommand{\chronoMAE}{1.1147}
+\newcommand{\sortedMAE}{1.4655}
+\newcommand{\gain}{0.1515}
+\newcommand{\gainCI}{[0.1381,\,0.1651]}
+\newcommand{\ablationGap}{0.3508}
+
+\begin{document}
+\title{Next-Block QBER Forecasting in a Simulated Link}
+\author{\IEEEauthorblockN{Gerardo Arroyo}}
+\maketitle
+
+\begin{abstract}
+Block-level quantum bit error rate (QBER) varies during quantum key distribution (QKD) link operation. We study whether a small multilayer perceptron (MLP) improves one-step point forecasts from twelve past observed rates. The benchmark uses a two-state Markov generator with binomial measurement noise and holds out whole sessions for final evaluation. On 30 test sessions, Ridge achieves a mean absolute error (MAE) of $\ridgeMAE$ percentage points, and the chronological MLP averages $\chronoMAE$ percentage points across three separately evaluated fits. The paired improvement over Ridge is $\gain$ percentage points with a 95\% session-bootstrap interval of $\gainCI$ percentage points. The positive lower endpoint supports the primary hypothesis. An MLP given the same histories sorted by value averages $\sortedMAE$ percentage points. The retrospective diagnostic shows that errors concentrate at state changes. The generator and session-level evaluation protocol provide a preliminary tool for QKD link characterization. Empirical claims concern simulated error measurements.
+\end{abstract}
+
+\begin{IEEEkeywords}
+quantum bit error rate, time-series forecasting, Ridge regression, multilayer perceptron, session bootstrap
+\end{IEEEkeywords}
+
+\section{Introduction and Doctoral Context}
+Quantum key distribution links produce operational measurements that can aid characterization of their time-varying behavior. One such measurement is the quantum bit error rate (QBER), the proportion of compared test bits that differ. An experimental QKD link operated over field-installed fibre showed short-term QBER fluctuations and sporadic jumps \cite{zahidy2024}. The observations motivate studying a monitor that makes predictions at the level of successive measurement blocks.
+
+A point forecast provides a prospective reference for the next measurement. A useful study therefore needs to specify the information available when the forecast is issued, as well as the meaning of a large discrepancy. When a block contains a finite number of compared bits, its observed rate fluctuates even under a constant error probability. Error conditions can also change between blocks. The two mechanisms interact in a forecast residual, and a smoother estimate can appear competitive under sustained conditions while reacting slowly to a change. An artificial process with known states offers a way to examine this distinction retrospectively.
+
+This project is a preliminary experiment in the doctoral research direction of secure quantum communications, with a focus on characterizing QKD links. It connects stochastic processes and computational experiment design to photonics and QKD. Its immediate sub-objective is to forecast the next observed block's QBER from twelve preceding block measurements within one session. The experiment retains a configurable generator and a session-level comparison protocol for future work. The publication topic within the doctoral research direction remains open.
+
+The simulator represents statistical measurements with persistent error regimes and sampling noise. The experimental claim concerns prediction of the observed rate in that setting. Secure key generation, security against an adversary, physical channel fidelity, and deployment performance require different measurements and evidence. This scope allows the linear baseline and a small nonlinear model to be evaluated on a CPU under a defined information constraint.
+
+\section{Problem Formulation and Hypothesis}
+Index sessions by $j$ and blocks within a session by $t$, starting at zero. Let $q_{j,t}$ be the observed QBER on the percent scale. The supervised input and target are
+\begin{equation}
+\label{eq:window}
+\begin{aligned}
+\mathbf{x}_{j,t} &=
+(q_{j,t-12},q_{j,t-11},\ldots,q_{j,t-1}),\\
+y_{j,t} &= q_{j,t},
+\qquad 12\le t\le 199 .
+\end{aligned}
+\end{equation}
+Each entry of $\mathbf{x}_{j,t}$ and each target $y_{j,t}$ lie in $[0,100]$. At each eligible block, the forecaster receives the preceding twelve observed rates, and outputs a single point prediction. This is one-step-ahead regression with a fixed history window. It uses observed histories as they would be available at successive prediction times within a session. Each step may incorporate a newly observed previous block. The score therefore addresses one-step forecasting under sequential observation.
+
+Session identifiers serve to assign and aggregate whole sessions, while block indices identify the target and align the trace. Simulated states serve only to produce observations and to label retrospective diagnostics. The models condition on the past block rates alone. For the ablation the ordering of those measurements changes, and their values remain available.
+
+The research question is whether a nonlinear predictor earns its additional complexity when errors fluctuate and regimes change. Ridge can capture lag-specific effects with a fixed set of coefficients. An MLP can apply different effective weights across different histories through its activation pattern. For example, the latest rate might have different predictive value when several preceding rates were already elevated than when it follows a sequence of low rates. This motivates the primary hypothesis that the chronological MLP has lower next-block MAE than Ridge on held-out sessions when both receive the same chronological input. The hypothesis is supported only if the lower endpoint of the paired 95\% session-bootstrap interval for the mean improvement is strictly above zero. Held-out sessions enter the workflow only for final evaluation.
+
+\section{Related Work}
+Zahidy \emph{et al.} demonstrated QKD with a deterministic single-photon source over field-installed fibre \cite{zahidy2024}. Their results include short temporary QBER fluctuations and jumps over short intervals. They associate these observations with factors such as phase modulator instability and overshoot during active compensation of polarization drifts. Their field observations motivate a forecasting task with temporal variation. The numerical settings in this study are simulation assumptions and are independent of that field trial.
+
+Gilbert used a two-state Markov chain to represent a classical burst-noise channel \cite{gilbert1960}. Persistence in the error-prone state produced correlations across errors. This experiment adopts state persistence at the block level and generates an error count for each block from a state-dependent distribution. Both states have nonzero error probabilities. The simplified model facilitates the study of temporal predictability and the retrospective identification of state changes.
+
+Hoerl and Kennard introduced Ridge regression to regularize estimation with nonorthogonal predictors \cite{hoerl1970}. Here, neighboring observations in the same history are related through persistence in the underlying conditions. An autoregressive Ridge model can learn lag-specific weights, use the full history, and control coefficient magnitude. It is a meaningful comparator because it can already take advantage of recency and smooth noisy observations. The neural model must improve on this use of the same measured information to establish an advantage in this benchmark.
+
+\section{Method}
+\subsection{Synthetic Dataset and State Dynamics}
+Generator version 1.0.0 uses the fixed configuration in \texttt{config.yaml}. The data comprise 200 independent sessions of 200 ordered blocks. Each block has 200 compared test bits. The hidden state $s_t\in\{L,H\}$ has the transition matrix
+\begin{equation}
+\label{eq:transitions}
+P=
+\begin{pmatrix}
+0.97 & 0.03\\
+0.12 & 0.88
+\end{pmatrix},
+\qquad
+\boldsymbol{\pi}=(0.80,0.20),
+\end{equation}
+where rows and columns follow the order $L,H$. The high-state initial probability is its stationary mass, $0.03/(0.03+0.12)=0.20$. A session first draws its initial state from $\boldsymbol{\pi}$. At block $t$, it then generates the count of observed errors $e_t$ from the current state and samples the state for the next block. NumPy draws the count directly,
+\begin{equation}
+\label{eq:emission}
+\begin{aligned}
+e_t\mid s_t &\sim \operatorname{Binomial}(200,p_{s_t}),\\
+q_t &= 100\,\frac{e_t}{200},
+\quad (p_L,p_H)=(0.02,0.07).
+\end{aligned}
+\end{equation}
+Binomial draws are independent conditional on the states. The dataset seed is $104$, and the generator spawns a separate reproducible stream for each session. Independent streams also govern session partitioning and resampling.
+
+Under this specification, each block's QBER can change by multiples of $0.5$ percentage points. The low and high states have expected rates of $2\%$ and $7\%$ and conditional standard deviations of approximately $0.99$ and $1.80$ percentage points, computed from
+\begin{equation}
+\operatorname{Var}(q_t\mid s_t)=
+\frac{100^2}{200}\,p_{s_t}(1-p_{s_t}).
+\end{equation}
+The different within-state variances matter for interpreting the resulting prediction errors. A high observed value can be a sampling deviation within a state or a sign that conditions changed. A sequence of elevated values offers more evidence of persistent high error than a single elevated value.
+
+The expected durations of a low or high spell, counting its first block, are $1/0.03$ and $1/0.12$ blocks. The twelve-block history therefore spans different fractions of the typical spell length in the two states. Moreover, for a positive lag $k$ the stationary covariance induced by the chain is
+\begin{equation}
+\label{eq:autocov}
+\operatorname{Cov}(q_t,q_{t+k})
+= (7-2)^2\,(0.20)(0.80)(0.85)^k .
+\end{equation}
+Indeed, the conditional mean is $2+5\,\mathbb{1}\{s_t=H\}$ on the percent scale, and deviations from stationary high-state probability decay by a factor $1-0.03-0.12=0.85$ per step. Equation~\eqref{eq:autocov} describes the generator before data are sampled. The decay motivates access to recency even when the models learn freely from the measured histories.
+
+\subsection{Window Construction and Input Transform}
+We allocate complete session IDs before constructing their windows. Within each partition and session, the data contain one row for each target opportunity in \eqref{eq:window}. A row carries the parent session ID, target block index, and the retrospective flag
+\begin{equation}
+u_{j,t}=\mathbb{1}\{s_{j,t}\ne s_{j,t-1}\}.
+\end{equation}
+The flag is stored separately from the feature matrix and is used after prediction when calculating diagnostic errors.
+
+The transform has one scalar mean $\mu_{\mathrm{tr}}$ and one scalar population standard deviation $\sigma_{\mathrm{tr}}$ calculated over all entries of the chronological training windows. A history entry at position $\ell$ becomes
+\begin{equation}
+z_{j,t,\ell}=
+\frac{x_{j,t,\ell}-\mu_{\mathrm{tr}}}{\sigma_{\mathrm{tr}}}.
+\end{equation}
+Both scalars are reused for every position, partition, and model. The target remains in percent. The dataset is generated once with the specified seed and no augmentation. In particular, the sorted histories are each model's specified input representation for the ablation, with the same rows as the chronological histories.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{../figures/pipeline.pdf}
+\caption{Experimental pipeline. Complete sessions are assigned to partitions before window construction. All three methods use one transform fitted on chronological training observations. Validation determines model settings and neural checkpoints, and the transition flag is consulted after test predictions.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Ridge Baseline}
+For a standardized history $\mathbf{z}_i$ and observed target $y_i$, the model estimates a weight vector $\mathbf{w}\in\mathbb{R}^{12}$ and an unpenalized intercept $b$. Its fitted parameters minimize
+\begin{equation}
+\label{eq:ridge}
+\sum_{i=1}^{n}
+(y_i-\mathbf{w}^{\mathsf T}\mathbf{z}_i-b)^2+
+\alpha\lVert\mathbf{w}\rVert_2^2.
+\end{equation}
+The implementation uses scikit-learn Ridge with the deterministic singular value decomposition (SVD) solver and an intercept. Every input position corresponds to the same lag across records. Identical changes to a given lag therefore change the raw forecast by the same amount regardless of the other entries. The intercept allows a nonzero forecast for a history at the training mean.
+
+\subsection{Multilayer Perceptron}
+Both neural variants use the same PyTorch network with biased fully connected layers of widths $12$, $16$, $8$, and $1$. A rectified linear unit (ReLU) follows each hidden layer, and the last scalar is linear.
+\begin{equation}
+f_\theta(\mathbf{z})=
+W_3\,\rho\!\left(W_2\,\rho(W_1\mathbf{z}+b_1)+b_2\right)+b_3 ,
+\end{equation}
+where $\rho(a)=\max(0,a)$ is applied entrywise and $\theta$ contains all weights and biases. Table~\ref{tab:layers} lists the parameter count. The input tensor is $B\times 12$ and output and target tensors are each $B\times 1$, with all tensors in single precision. The network has a piecewise affine input-output map. A lag's effective contribution can change when the history activates a different set of hidden units.
+
+\begin{table}[t]
+\caption{Multilayer Perceptron Architecture}
+\label{tab:layers}
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Layer & Dimensions & Activation & Parameters\\
+\midrule
+Hidden 1 & $12 \to 16$ & ReLU & 208\\
+Hidden 2 & $16 \to 8$ & ReLU & 136\\
+Output & $8 \to 1$ & Linear & 9\\
+\midrule
+Total & & & 353\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Neural training minimizes batch MAE on the raw model output.
+\begin{equation}
+\label{eq:batch}
+\mathcal{L}(\theta)=
+\frac{1}{B}\sum_{i=1}^B
+\left|y_i-f_\theta(\mathbf{z}_i)\right|.
+\end{equation}
+Adam \cite{kingma2015} updates the model using batches of 256 training rows. The learning rate is fixed throughout each candidate run. Validation scoring is performed after each epoch. A strictly lower validation MAE replaces the earlier best checkpoint, and ten consecutive epochs without strict improvement stop training. The loop also stops at 60 epochs. The earliest best checkpoint is restored even if the run stops at the epoch limit.
+
+The choice of loss changes the optimal population forecast. Absolute loss is minimized by a conditional median, and squared loss by the conditional mean. In this simulator the conditional distribution is a mixture of two binomial emissions, with mixture weights depending on the recent observations. Its median can respond nonlinearly to changes in those weights. Both the linear model class and its squared training objective can affect the comparison with the chronological MLP. The comparison tests the complete forecasting procedures. The controlled comparison between MLPs holds the training objective fixed.
+
+\subsection{Controlled Input Representation}
+The chronological MLP sees lag positions in ascending block order. The sorted-input MLP sees the same twelve observations in ascending value order. Sorting is done independently for each history in training, validation, and testing. If two histories differ solely in sequence, they map to the same sorted input. The sorted model can still use the distribution of observed values, including the smallest and largest rates, their dispersion, and the frequency of repeated values. The association between a value and its age has been removed. The positive shared scalar transform preserves the ordering of values under sorting.
+
+For a given training seed, the two variants use the same initialization seed, shuffle seed and resulting row order, architecture, optimizer and learning rate, batch size, checkpoint rule, and candidate target rows. The selected checkpoint epoch may differ because training inputs and validation trajectories differ. This is the sole ablation. Figure~\ref{fig:pipeline} summarizes the sequence of operations common to both variants and the baseline.
+
+\section{Experimental Protocol}
+\subsection{Session Partition and Selection}
+A random permutation seeded with $217$ allocates the 200 session IDs to training, validation, and test. Every window belongs to its parent session. Table~\ref{tab:splits} gives the partition sizes after construction. Histories from the same session share observations, and adjacent targets have overlapping windows. Splitting at the level of rows would mix these dependent records across partitions. Splitting before window construction keeps that dependence within the assigned session.
+
+\begin{table}[t]
+\caption{Partition Sizes After Window Construction}
+\label{tab:splits}
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Partition & Sessions & Forecast targets\\
+\midrule
+Training & 140 & 26,320\\
+Validation & 30 & 5,640\\
+Test & 30 & 5,640\\
+\midrule
+Total & 200 & 37,600\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each model family receives three hyperparameter candidates and uses the same training and validation sessions. The Ridge candidates are $\alpha\in\{0.1,1.0,10.0\}$ in that order. The MLP learning rate is selected using only the chronological model and seed 13, from $\{0.0003,0.001,0.003\}$ in that order. The candidate with the lowest validation MAE wins, with a tie going to the first listed candidate. Predictions are clipped to $[0,100]$ for validation and test scores. The chosen rate is then used for both variants with seeds 13, 29, and 47. Each seed fixes both initialization and shuffling through separate random generators. The selected seed-13 chronological checkpoint can be reused. The final model states and input scaler are fixed before test evaluation.
+
+\subsection{Primary Metric and Uncertainty}
+A clipped forecast for model $m$ and block $t$ of session $j$ is $\hat{q}_{j,t}^{(m)}$. The error unit is a percentage point. For each model, the test metric averages session MAEs with equal weights.
+\begin{equation}
+\label{eq:session_mae}
+\begin{aligned}
+\operatorname{MAE}_{j}(m)
+&= \frac{1}{188}\sum_{t=12}^{199}
+|q_{j,t}-\hat{q}_{j,t}^{(m)}|,\\
+\operatorname{MAE}(m)
+&= \frac{1}{30}\sum_{j=1}^{30}\operatorname{MAE}_{j}(m).
+\end{aligned}
+\end{equation}
+All sessions contain 188 eligible targets, so pooling all test errors would give the same point estimate in this design. The session-level calculation makes the evaluation unit explicit and supports the paired comparison.
+
+Each neural fit is scored individually. The mean and sample standard deviation across the three seed-level scores describe observed training variation on the given test partition. The statistics average error scores of individual fits. An ensemble score would instead average predictions before scoring. For the primary comparison, we calculate one paired improvement per test session using the three chronological fits.
+\begin{equation}
+\label{eq:bootstrapdiff}
+\begin{aligned}
+d_j &= \operatorname{MAE}_j(\mathrm{Ridge})
+-\frac{1}{3}\sum_{r=1}^{3}\operatorname{MAE}_j(\mathrm{MLP}_{r}),\\
+\widehat{\Delta} &= \frac{1}{30}\sum_{j=1}^{30}d_j .
+\end{aligned}
+\end{equation}
+Positive $\widehat{\Delta}$ favors the chronological MLP. We sample 30 differences with replacement and compute their mean in each of 10,000 bootstrap replicates \cite{efron1979}, using seed 331. The empirical $2.5$th and $97.5$th percentiles supply the two-sided 95\% interval. We apply the decision rule to the unrounded lower endpoint.
+
+This pairing keeps every method's comparison aligned to the same realized session, including its noise and regime sequence. Resampling sessions preserves the dependence induced by overlapping windows. The resulting interval addresses test-session variation conditional on the simulation design, training partition, and fitted runs. It does not incorporate variation from refitting the models to new training sessions or changing the simulator.
+
+\subsection{Retrospective Diagnostics}
+After test predictions, we group rows by the transition flag and report the count and pooled MAE within each group. A stable target is one whose state equals the state of the preceding block. This definition classifies a block immediately after a transition as stable if the new state persists. The group statistic thus describes error at the change itself and can coexist with transient errors in the following blocks. We average group MAEs across the three seeds for each MLP. This diagnostic is descriptive and can weight sessions differently from the main metric because sessions contribute different numbers of transition targets.
+
+For the forecast trace we choose the lowest test session ID with an eligible transition. The trace centers on its first eligible transition and includes up to 12 preceding and 24 following eligible blocks. The rule is specified independently of the forecast errors. It selects one realized history for examination and therefore serves as an illustration of behavior alongside the full-group diagnostic.
+
+\subsection{Compute and Reproducibility}
+The verified run used an Intel Core i5-11400H CPU at 2.70 GHz on Windows 11 with one computation thread. Training and validation, including all candidate trials, took 34.74 seconds of elapsed time. Evaluation and figure generation took 0.58 seconds. Deterministic CPU operations and recorded seeds are used for the neural training runs. The pinned Python and library versions, candidate values, and random seeds accompany the implementation.
+
+The repository separates training from final scoring through \texttt{train.py} and \texttt{evaluate.py}. Training records the session partition, scalar transform, validation outcomes, and selected models. Evaluation checks the configuration and partition of the stored run and regenerates aligned observations before computing the test scores. The machine-readable results include the per-session errors used to calculate \eqref{eq:bootstrapdiff}. Local checkpoints are regenerated by running training before evaluation. This arrangement retains the observations and settings needed to audit selection and reproduce the reported metrics on the verified environment. Figure~\ref{fig:pipeline} shows the handoff from fitting and validation to test scoring.
+
+\section{Results}
+\subsection{Validation and Selected Models}
+Table~\ref{tab:validation} reports both three-candidate searches. Ridge selected $\alpha=0.1$, and the chronological seed-13 MLP selected a learning rate of $0.003$. The validated training-only transform used a mean and population standard deviation of $3.0993$ and $2.3983$ percentage points, respectively. The Ridge candidates had nearly identical validation MAEs and the smallest penalty had the lowest unrounded score. The selected neural candidate reached its best validation score at epoch 35 and stopped at epoch 45. Both smaller learning-rate candidates reached their best at the 60-epoch limit. The checkpoints for both input representations all follow the same strict-improvement rule. Across seeds 13, 29, and 47, the chronological best epochs are 35, 56, 38, and the sorted best epochs are 22, 34, 42, respectively. These values describe the selected checkpoints and can precede the stopping epochs.
+
+\begin{table}[t]
+\caption{Validation Search on 30 Sessions}
+\label{tab:validation}
+\centering
+\begin{tabular}{@{}llr@{}}
+\toprule
+Method & Candidate & MAE (pp)\\
+\midrule
+Ridge & $\alpha=0.1$ & 1.2848646\\
+Ridge & $\alpha=1.0$ & 1.2848648\\
+Ridge & $\alpha=10.0$ & 1.2848662\\
+Chronological MLP & $\eta=0.0003$ & 1.1915071\\
+Chronological MLP & $\eta=0.001$ & 1.1255330\\
+Chronological MLP & $\eta=0.003$ & 1.1218384\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Held-Out Accuracy and Paired Uncertainty}
+Table~\ref{tab:test} shows the held-out MAE of Ridge and the separate scores for each MLP fit. The chronological MLP averages $\chronoMAE$ percentage points, with sample standard deviation $0.0006$ percentage points. Its paired mean improvement is $\gain$ percentage points with 95\% interval $\gainCI$ percentage points. The interval lies strictly above zero, supporting the hypothesis under the specified decision rule. The interval and the seed-level standard deviation describe different sources of variation.
+
+\begin{table}[t]
+\caption{Session-Weighted Test MAE in Percentage Points}
+\label{tab:test}
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Fit & Chronological & Sorted input\\
+\midrule
+Ridge & $\ridgeMAE$ & \textemdash\\
+MLP, seed 13 & 1.1141 & 1.4689\\
+MLP, seed 29 & 1.1153 & 1.4663\\
+MLP, seed 47 & 1.1147 & 1.4613\\
+MLP, mean & $\chronoMAE$ & $\sortedMAE$\\
+MLP, sample standard deviation & 0.0006 & 0.0039\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All 30 paired session differences are positive, and the observed differences range from $0.0753$ to $0.2190$ percentage points. On these simulated sessions, improvement over Ridge is 12.0\% of Ridge's MAE. The test measures the accuracy of point forecasts from regularly spaced simulated observations. A reduction in test MAE on this scale would require operational criteria and measured data before it could support a monitoring decision. In particular, average MAE gives each target one error contribution, and the contribution of a rare large forecast error depends on its magnitude and frequency. We use the transition breakdown to illustrate a different aspect of performance.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.93\textwidth]{../figures/forecast_trace.pdf}
+\caption{Held-out forecast trace for session 8, the lowest test session ID with an eligible state transition. The vertical marker identifies its first eligible transition at block 17. The span contains up to 12 earlier and 24 later eligible targets. Predictions are for Ridge and the chronological MLP trained with seed 13.}
+\label{fig:trace}
+\end{figure*}
+
+\subsection{Forecast Trace}
+Figure~\ref{fig:trace} plots observed QBER and the two chronological forecasts on aligned target block indices. The state change is marked using the simulator's retrospective label. The trace starts at block 12 and ends at block 41, with only five eligible targets before the marked transition. At the low-to-high change at block 17, observed QBER reaches 10.0\%. Ridge and the MLP predict 1.92\% and 2.00\%, respectively. One block later, after the first high observation enters the history, the predictions rise to 5.71\% and 6.58\% against an observation of 7.0\%. At the subsequent high-to-low change at block 20, both forecasts overshoot the observed 2.0\%. The MLP reaches 7.05\% and Ridge 4.90\%. The trace illustrates how reliance on recent measurements can help a forecast adjust after observation and lead to a large miss at a reversal. This example reflects one realization of the state sequence and binomial noise. Section~\ref{sec:failure} assesses errors at labeled change points across the test sessions.
+
+\section{Controlled Chronology Ablation}
+The sorted-input MLP averages $\sortedMAE$ percentage points over the three fits, with sample standard deviation $0.0039$ percentage points. The sorted-minus-chronological MAE is $\ablationGap$ percentage points. The sorted variant has higher test MAE at each of the three matched seeds. It also has higher overall test MAE than Ridge. This result supports retaining chronological position when the goal is lower average error in this benchmark. Both variants can infer something about recent conditions from the window's distribution of observed values. The chronological variant can additionally distinguish histories where an elevated value occurred at the end from histories where it occurred at the beginning.
+
+The ablation changes the meaning of an input position to rank within the history. For example, an elevated QBER observed just before the target can carry information about its likely state, whereas an equally high observation near the start of the window is separated from the target by more opportunities for the state to change. A sorted history still describes how many large measurements occurred in the window. Its model maps chronological sequences consistent with those values to the same forecast. Such a representation can be informative during long spells and ambiguous near a change.
+
+The observed difference concerns this information restriction with the chosen architecture, optimizer schedule, and simulation configuration. Fixing the seed-wise initialization and row ordering reduces procedural variation between variants. Common selection of the learning rate also avoids giving the ablation a separate search. No ablation confidence interval or independent decision criterion is used. The measured difference describes the held-out evaluation, while the predeclared inferential decision concerns only the comparison with Ridge.
+
+\section{Failure Analysis and Limitations}
+\label{sec:failure}
+\subsection{Target State Changes}
+Table~\ref{tab:diagnostic} reports stable and transition target errors. The larger errors at transitions are consistent with a predictor relying on past measurements while the state can change after the last measured block. The chronological methods are capable of responding when new observations become available. They have no direct information about the next transition draw when they issue a forecast. Even exact knowledge of the preceding state would leave the next transition and the following binomial emission uncertain.
+
+\begin{table}[t]
+\caption{Retrospective Test MAE by Target State Change}
+\label{tab:diagnostic}
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Quantity & Stable & Transition\\
+\midrule
+Target count & 5,371 & 269\\
+Ridge MAE (pp) & 1.1166 & 4.2536\\
+Chronological MLP MAE (pp) & 0.9351 & 4.7001\\
+Sorted-input MLP MAE (pp) & 1.3661 & 3.4504\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Changes occur in 269 of 5,640 test targets, or $4.77\%$. The chronological MLP has an MAE advantage of $0.1815$ percentage points on stable targets and an MAE disadvantage of $0.4465$ percentage points at transitions relative to Ridge. Weighting these differences by each subset's share of observations yields a stable-target contribution of approximately $0.1728$ percentage points and a transition-target contribution of $-0.0213$ percentage points to the overall improvement. The sorted-input model records the smallest transition-target MAE of the three methods but incurs more error on the much larger stable subset. Its higher overall MAE therefore coexists with better descriptive performance on the labeled change points. The diagnostic combines both transition directions. A low-to-high transition raises the emission mean and variance, while a high-to-low transition lowers them. The observed residual is relative to a finite-count measurement, so the realized direction and magnitude of change in $q_t$ can differ from the change in the conditional mean. The subset averages summarize the frequency and size of point-forecast errors for this simulator. They do not measure transition detection, timing accuracy of alarms, or knowledge of the underlying state.
+
+\subsection{Scope of the Evidence}
+The design assumes two hidden states, fixed transition probabilities, stationary initialization, equal block sizes, and binomial counts. These assumptions give clean control over persistence and measurement variability. A real link may show gradual drifts, several different mechanisms, or maintenance changes. The number of compared bits can vary across measurement intervals, changing how much sampling variability a given rate contains. A scalar QBER per block omits information that real monitors might receive, including the measurements available separately by basis or variations in the compared-bit count. The findings apply to the stated observation and forecast definition.
+
+The test partition contains 30 independent sessions from a single generator configuration. The reported bootstrap quantifies only session-level variation for the fitted models. Three seeds provide a limited view of initialization and training-order variation on the fixed data. The combination of these two summaries does not estimate changes in performance under new generation settings, independently drawn training sets, or real telemetry. Model training objectives also differ across the Ridge and primary MLP, so the results report the performance of the specified procedures as a whole.
+
+The difference between predicting an observed measurement and estimating a latent state is important for subsequent work. Binomial noise persists even during a long stable stretch, and an observed QBER spike can arise there without a transition. A predictor optimized for small point error can reasonably smooth short fluctuations. Operational use would require criteria tied to the monitoring objective and careful separation between forecasts, alarms, and QKD security assessments. No measured link data were used to validate the simulation assumptions or the attained forecast errors.
+
+\section{Conclusion}
+On the held-out simulated sessions, the chronological MLP lowers MAE from $\ridgeMAE$ to $\chronoMAE$ percentage points. The paired improvement of $\gain$ percentage points has a 95\% interval of $\gainCI$ percentage points. The result supports the hypothesis and favors the chronological MLP for the benchmark's average-error objective, with Ridge retained as the linear reference. Its larger errors at state changes limit the scope of that recommendation. The sorted-input comparison gives a measured indication of the value of access to chronology under the benchmark. The transition diagnostic identifies a concentrated source of point-forecast error and puts the overall MAE comparison in context. The generator, shared preprocessing, and paired session-level comparison can be reused as a preliminary framework in doctoral work on QKD link characterization.
+
+A concrete next step is to apply the same information constraint and session-level comparison to appropriate measured link telemetry, if it becomes available. For that study, a block definition would record the compared-bit count alongside QBER. Partitioning would follow natural session boundaries, and the model-selection protocol would continue to reserve evaluation sessions until the predictors are fixed. That evaluation would address whether the observed ordering of performance carries over to the measurement conditions of a link.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}
